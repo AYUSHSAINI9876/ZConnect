@@ -120,8 +120,8 @@ The app will be live at `http://localhost:3000`.
 ## 👤 Author
 **Ayush Saini**
 -   GitHub: [@AYUSHSAINI9876](https://github.com/AYUSHSAINI9876)
--   LinkedIn: [Ayush Saini](https://www.linkedin.com/in/ayush-saini-03a0a3226/)
-
 ---
 
-⭐ *If you like this project, please give it a star on GitHub!*
+<p align="center">
+  Made with ❤️ by <b>Ayush Saini</b>
+</p>
