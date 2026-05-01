@@ -10,6 +10,13 @@ const client = axios.create({
   baseURL: `${server}/api/v1/users`,
 });
 
+/**
+ * Provides an authentication context for the application.
+ * Manages user data state, handles async API calls for login, register, getting user history, and adding to history.
+ * 
+ * @param {Object} props - Contains the standard react children elements wrapped by this provider.
+ * @returns {React.Component} AuthContext.Provider wrapping its children.
+ */
 export const AuthProvider = ({ children }) => {
   const [userData, setUserData] = useState(() => {
     // ✅ Synchronous initialization to prevent flicker
@@ -18,6 +25,14 @@ export const AuthProvider = ({ children }) => {
   });
   const router = useNavigate();
 
+  /**
+   * Registers a new user account by sending user details to the backend API.
+   * 
+   * @param {string} name - Full name of the user.
+   * @param {string} username - Chosen username.
+   * @param {string} password - User's chosen password.
+   * @returns {string} Success message if registration is complete.
+   */
   const handleRegister = async (name, username, password) => {
     try {
       let request = await client.post("/register", {
@@ -34,6 +49,14 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  /**
+   * Authenticates the user with the backend API.
+   * Upon successful authentication, it stores the response JWT token into localStorage.
+   * Updates application state and routes to the home page.
+   * 
+   * @param {string} username - The user's account username.
+   * @param {string} password - The user's account password.
+   */
   const handleLogin = async (username, password) => {
     try {
       let request = await client.post("/login", {
@@ -53,6 +76,10 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  /**
+   * Logs out the user.
+   * Cleans up valid tokens and user data from localStorage and resets application state before routing to the Authentication page.
+   */
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("userData");
@@ -60,6 +87,12 @@ export const AuthProvider = ({ children }) => {
     router("/auth");
   };
 
+  /**
+   * Fetches the user's entire meeting history.
+   * Authorizes the backend API request using the stored token.
+   * 
+   * @returns {Array} An array of objects detailing past meetings.
+   */
   const getHistoryOfUser = async () => {
     try {
       let request = await client.get("/get_all_activity", {
@@ -73,6 +106,12 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  /**
+   * Adds a newly joined or created meeting code to the user's meeting history via the backend API.
+   * 
+   * @param {string} meetingCode - The unique identifier/code of the meeting joined.
+   * @returns {Object} The API request response.
+   */
   const addToUserHistory = async (meetingCode) => {
     try {
       let request = await client.post("/add_to_activity", {

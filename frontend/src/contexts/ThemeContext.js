@@ -4,6 +4,13 @@ import { CssBaseline } from "@mui/material";
 
 export const ThemeContext = createContext();
 
+/**
+ * Context Provider for managing the global Material-UI theme.
+ * Allows toggling between light and dark modes, persisting the user's choice in localStorage.
+ * Customizes the default MUI theme with custom typography, radius borders, and specific background tokens.
+ * 
+ * @param {Object} props - Contains the application children components.
+ */
 export const ThemeProviderComponent = ({ children }) => {
   const [themeMode, setThemeMode] = useState(() => {
     const savedTheme = localStorage.getItem("themeMode");

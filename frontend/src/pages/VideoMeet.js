@@ -43,6 +43,13 @@ const peerConfigConnections = {
   iceServers: [{ urls: "stun:stun.l.google.com:10302" }],
 };
 
+/**
+ * Core Video Meeting Client Interface.
+ * Controls the Lobby stage, handles WebRTC data/video channel multiplexing, 
+ * Socket.IO signaling event parsing, and layout UI for local vs remote video participants.
+ * 
+ * @returns {JSX.Element} The comprehensive video call and lobby layouts.
+ */
 export default function VideoMeetComponent() {
   // Refs
   const socketRef = useRef();
@@ -108,6 +115,11 @@ export default function VideoMeetComponent() {
     }
   }, [localStream, isLobby]);
 
+  /**
+   * Initializes and manages WebRTC logic.
+   * Configures Socket signals such as new connections ("user-joined"), ICE candidate swaps ("signal"),
+   * Session Offer/Answers via local/remote Descriptions, user exits ("user-left"), and interactive room messages ("chat-message").
+   */
   const connectToSocketServer = useCallback(() => {
     socketRef.current = io.connect(server_url, { secure: false });
 
@@ -192,6 +204,10 @@ export default function VideoMeetComponent() {
     });
   }, [localStream]);
 
+  /**
+   * Prepares the user moving from the Lobby screen into the actual Meeting connection topology.
+   * Prevents missing username validation before instantiating active socket channels.
+   */
   const handleJoin = () => {
     if (!username.trim()) return alert("Please enter your name");
     setIsLobby(false);
@@ -199,6 +215,9 @@ export default function VideoMeetComponent() {
     connectToSocketServer();
   };
 
+  /**
+   * Toggles the local participant's stream video track output on/off.
+   */
   const toggleVideo = () => {
     if (localStream) {
       localStream.getVideoTracks().forEach(track => (track.enabled = !videoEnabled));
@@ -206,6 +225,9 @@ export default function VideoMeetComponent() {
     }
   };
 
+  /**
+   * Toggles the local participant's stream audio track output on/off.
+   */
   const toggleAudio = () => {
     if (localStream) {
       localStream.getAudioTracks().forEach(track => (track.enabled = !audioEnabled));
@@ -213,6 +235,10 @@ export default function VideoMeetComponent() {
     }
   };
 
+  /**
+   * Requests Display Media permission from the browser.
+   * Swaps the ongoing video streams tied to PeerConnections and points them to display output (Screen Share).
+   */
   const handleScreenShare = async () => {
     try {
       if (!screenSharing) {
@@ -238,6 +264,10 @@ export default function VideoMeetComponent() {
     }
   };
 
+  /**
+   * Destroys existing Screen Share capability, reverting the active outgoing video track
+   * explicitly back to the original local video camera track output across all remote connections.
+   */
   const stopScreenShare = () => {
     setScreenSharing(false);
     if (localVideoref.current) localVideoref.current.srcObject = localStream;
@@ -249,16 +279,26 @@ export default function VideoMeetComponent() {
     }
   };
 
+  /**
+   * Verifies and pushes a typed out text message globally inside the Socket IO Room logic.
+   * Updates state appropriately by dispatching native message signals.
+   */
   const sendMessage = () => {
     if (!message.trim()) return;
     socketRef.current.emit("chat-message", message, username);
     setMessage("");
   };
 
+  /**
+   * Safely exits and disconnects the user from the ongoing video session.
+   */
   const handleEndCall = () => {
     window.location.href = "/";
   };
 
+  /**
+   * Copies the specific Meeting Room join-code link URL to the System's clipboard.
+   */
   const copyRoomId = () => {
     navigator.clipboard.writeText(roomId);
     alert("Room ID copied to clipboard!");

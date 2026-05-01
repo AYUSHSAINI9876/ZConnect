@@ -18,6 +18,13 @@ import {
   MeetingRoom,
   ArrowBack
 } from "@mui/icons-material";
+/**
+ * Component for displaying the User's Video Meeting History.
+ * Retrieves historical session data on component mount and presents it in a responsive card grid format.
+ * Employs icons and actionable buttons for re-joining meetings.
+ * 
+ * @returns {JSX.Element} A page component holding the history of joined/created meetings.
+ */
 export default function History() {
   const { getHistoryOfUser } = useContext(AuthContext);
   const [meetings, setMeetings] = useState([]);
@@ -35,6 +42,12 @@ export default function History() {
     fetchHistory();
   }, [getHistoryOfUser]);
 
+  /**
+   * Local utility to pretty-print given ISO date strings.
+   * 
+   * @param {string} dateString - The raw unformatted date.
+   * @returns {string} User-friendly locale date string.
+   */
   const formatDate = (dateString) => {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-US', { 
@@ -44,6 +57,12 @@ export default function History() {
     });
   };
 
+  /**
+   * Local utility to prettify extraction of time in 12-hr AM/PM format from an ISO date string.
+   * 
+   * @param {string} dateString - The raw unformatted date representing the time.
+   * @returns {string} The localized time standard representation for the UI.
+   */
   const formatTime = (dateString) => {
     const date = new Date(dateString);
     return date.toLocaleTimeString('en-US', { 

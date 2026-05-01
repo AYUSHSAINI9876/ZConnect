@@ -5,6 +5,20 @@ let messages = {};
 let timeOnline = {};
 
 export const connectToSocket = (server) => {
+  /**
+   * Initializes and configures the Socket.IO server.
+   * Handles real-time WebRTC signaling and chat messaging.
+   * 
+   * @param {Object} server - The HTTP server instance to attach Socket.IO to.
+   * @returns {Object} io - The initialized Socket.IO server instance.
+   * 
+   * Events Handled:
+   * - "connection": Triggered when a new user connects.
+   * - "join-call": Adds a user to a specific call/room and notifies others.
+   * - "signal": Relays WebRTC signaling data between peers.
+   * - "chat-message": Broadcasts chat messages to everyone in the room.
+   * - "disconnect": Cleans up user data and notifies others in the room when a user leaves.
+   */
   const io = new Server(server, {
     cors: {
       origin: "*",

@@ -13,6 +13,13 @@ import { useNavigate } from "react-router-dom";
 
 
 
+/**
+ * The Authentication View Component.
+ * Presents a responsive split-form structure for logging in or creating a new account.
+ * Features form validation and loading state visual indications.
+ * 
+ * @returns {JSX.Element} A Material UI grid page layout comprising auth forms.
+ */
 export default function Authentication() {
   const [username, setUsername] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -28,6 +35,10 @@ export default function Authentication() {
   const { handleRegister, handleLogin } = React.useContext(AuthContext);
   const navigate = useNavigate();
 
+  /**
+   * Executes the respective authentication action (login or register) based on the form state.
+   * Processes form validations sequentially before delegating login/register tasks to AuthContext.
+   */
   const handleAuth = async () => {
     if (!username || !password || (formState === 1 && !name)) {
       setError("Please fill in all required fields.");

@@ -31,12 +31,23 @@ const modalStyle = (theme) => ({
   textAlign: 'center'
 });
 
+/**
+ * The marketing and initial public landing view of ZConnect.
+ * Exposes core features, about section, and navigational routing for both unauthenticated and authenticated traffic.
+ * 
+ * @returns {JSX.Element} Landing UI containing marketing payload and dynamic top navigation.
+ */
 export default function LandingPage() {
   const navigate = useNavigate();
   const theme = useTheme();
   const { userData, handleLogout } = useContext(AuthContext);
   const [openProfile, setOpenProfile] = useState(false);
 
+  /**
+   * Smoothly scrolls the window to a specified DOM node ID on the page.
+   * 
+   * @param {string} id - HTML logical ID of the section to route visual focus to.
+   */
   const scrollToSection = (id) => {
     const element = document.getElementById(id);
     if (element) {

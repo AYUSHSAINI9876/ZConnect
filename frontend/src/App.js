@@ -8,6 +8,13 @@ import VideoMeetComponent from "./pages/VideoMeet";
 import HomeComponent from "./pages/home";
 import History from "./pages/history";
 
+/**
+ * The Root React Application Container component.
+ * Responsible for initiating structural integrations like ThemeProvider context, AuthProvider behaviors,
+ * and mapping Route paths to all major application navigation flows safely.
+ * 
+ * @returns {JSX.Element} Application core component architecture layout.
+ */
 function App() {
   return (
     <div className="App">

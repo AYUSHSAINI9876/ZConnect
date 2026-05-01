@@ -7,6 +7,14 @@ import { Meeting } from "../models/meeting.model.js";
 // In-memory mock storage for local dev without MongoDB
 const mockUsers = [];
 
+/**
+ * Handles user login.
+ * Verifies credentials, checks for mock testing mode, and authenticates by comparing passwords using bcrypt.
+ * Generates and returns a secure token upon successful login.
+ * 
+ * @param {Object} req - The Express request object containing username and password in the body.
+ * @param {Object} res - The Express response object used to send back statuses and JSON data.
+ */
 const login = async (req, res) => {
     const { username, password } = req.body;
     if (!username || !password) return res.status(400).json({ message: "Please Provide credentials" });
@@ -40,6 +48,14 @@ const login = async (req, res) => {
     }
 };
 
+/**
+ * Handles new user registration.
+ * Checks if the user already exists, handles mock mode testing, and hashes the new user's password.
+ * Saves the new user to the database if validation succeeds.
+ * 
+ * @param {Object} req - The Express request object containing name, username, and password.
+ * @param {Object} res - The Express response object used to send back the creation status.
+ */
 const register = async (req, res) => {
     const { name, username, password } = req.body;
 
@@ -66,6 +82,14 @@ const register = async (req, res) => {
     }
 };
 
+/**
+ * Retrieves the meeting history of a specific user.
+ * Finds the corresponding user by their token and fetches all associated meeting codes.
+ * Returns an empty history in mock mode.
+ * 
+ * @param {Object} req - The Express request object containing the user's token in query parameters.
+ * @param {Object} res - The Express response object used to return the list of meetings.
+ */
 const getUserHistory = async (req, res) => {
     const { token } = req.query;
 
@@ -80,6 +104,13 @@ const getUserHistory = async (req, res) => {
     }
 };
 
+/**
+ * Adds a new meeting to a user's meeting history.
+ * Authenticates the user via token and saves the new meeting code against their account.
+ * 
+ * @param {Object} req - The Express request object containing the token and meeting_code in the body.
+ * @param {Object} res - The Express response object used to acknowledge the successful save.
+ */
 const addToHistory = async (req, res) => {
     const { token, meeting_code } = req.body;
 

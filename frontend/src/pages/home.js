@@ -35,6 +35,13 @@ import {
 import { AuthContext } from "../contexts/AuthContext";
 import { ThemeContext } from "../contexts/ThemeContext";
 
+/**
+ * The core Home/Dashboard page for logged-in users.
+ * Acts as the centralized hub offering meeting schedules, options to create brand new video calls, 
+ * or quickly join a session directly via a typed meeting code. Also features modal management for Settings, Profile, etc.
+ * 
+ * @returns {JSX.Element} The complex Home responsive application UI.
+ */
 function HomeComponent() {
   const navigate = useNavigate();
   const [meetingCode, setMeetingCode] = useState("");
@@ -52,12 +59,20 @@ function HomeComponent() {
   const name = userData?.name || "User";
   const initials = name.charAt(0).toUpperCase();
 
+  /**
+   * Validates target meeting code, attaches it to the user's history using AuthContext hook, 
+   * and subsequently routes the active browser session into that Meeting Video Lobby.
+   */
   const handleJoinVideoCall = async () => {
     if (!meetingCode) return;
     await addToUserHistory(meetingCode);
     navigate(`/${meetingCode}`);
   };
 
+  /**
+   * Generates a completely randomized alphanumeric meeting code, and acts as the entry 
+   * router pushing the person directly into a newly initiated meeting session.
+   */
   const handleNewMeeting = () => {
     const randomCode = Math.random().toString(36).substring(7);
     navigate(`/${randomCode}`);

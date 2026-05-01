@@ -19,6 +19,11 @@ app.use(express.urlencoded({ limit: "40kb", extended: true }));
 
 app.use("/api/v1/users", userRoutes);
 
+/**
+ * Starts the application server.
+ * Connects to the MongoDB database first, if successful, starts up the Express server.
+ * Falls back to an in-memory Mock Mode if the DB URL is missing or connection fails.
+ */
 const start = async () => {
     try {
         const mongoUri = process.env.MONGO_URL;
@@ -32,6 +37,11 @@ const start = async () => {
         }
     } catch (error) {
         console.error("❌ DB connection failed:", error.message);
+        if (error.message.includes("ENOTFOUND")) {
+            console.error("👉 TIP: This is a DNS issue. Check if your MongoDB Atlas cluster is active or if your network blocks SRV records.");
+        } else if (error.message.includes("ETIMEDOUT")) {
+            console.error("👉 TIP: Connection timed out. Ensure your IP address is whitelisted in MongoDB Atlas 'Network Access'.");
+        }
         console.warn("⚠️ Starting server in MOCK MODE (In-Memory Auth). Data will not persist.");
         global.isMockMode = true;
     } finally {
