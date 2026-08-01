@@ -5,13 +5,11 @@ import Paper from "@mui/material/Paper";
 import Box from "@mui/material/Box";
 import Grid from "@mui/material/Grid";
 import Typography from "@mui/material/Typography";
-import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { AuthContext } from "../contexts/AuthContext";
 import { Snackbar, IconButton, InputAdornment, CircularProgress } from "@mui/material";
 import { Visibility, VisibilityOff, LockOutlined, PersonOutline, BadgeOutlined } from "@mui/icons-material";
-import { useNavigate } from "react-router-dom";
-
-
+import { useNavigate, useLocation } from "react-router-dom";
+import { useNotification } from "../contexts/NotificationContext";
 
 /**
  * The Authentication View Component.
@@ -34,6 +32,17 @@ export default function Authentication() {
   
   const { handleRegister, handleLogin } = React.useContext(AuthContext);
   const navigate = useNavigate();
+  const location = useLocation();
+  const { notify } = useNotification();
+
+  // If we were redirected here (e.g. an expired session), surface why.
+  React.useEffect(() => {
+    if (location.state?.message) {
+      notify(location.state.message, "warning");
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /**
    * Executes the respective authentication action (login or register) based on the form state.
@@ -42,6 +51,10 @@ export default function Authentication() {
   const handleAuth = async () => {
     if (!username || !password || (formState === 1 && !name)) {
       setError("Please fill in all required fields.");
+      return;
+    }
+    if (formState === 1 && password.length < 8) {
+      setError("Password must be at least 8 characters.");
       return;
     }
     setError("");
@@ -163,6 +176,7 @@ export default function Authentication() {
                 id="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                helperText={formState === 1 ? "Minimum 8 characters" : " "}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">

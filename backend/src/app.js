@@ -1,23 +1,41 @@
 import express from "express";
 import { createServer } from "node:http";
-import { Server } from "socket.io";
 import mongoose from "mongoose";
 import { connectToSocket } from "./controllers/socketManager.js";
 import cors from "cors";
+import helmet from "helmet";
+import compression from "compression";
 import "dotenv/config"; // ✅ Added to load .env file
 
-import userRoutes from "./routes/users.routes.js"; 
+import userRoutes from "./routes/users.routes.js";
 
 const app = express();
 const server = createServer(app);
 const io = connectToSocket(server);
 
+const clientUrl = process.env.CLIENT_URL || "http://localhost:3000";
+
 app.set("port", process.env.PORT || 8000);
-app.use(cors());
+app.use(helmet());
+app.use(compression());
+app.use(cors({ origin: clientUrl, credentials: true }));
 app.use(express.json({ limit: "40kb" }));
 app.use(express.urlencoded({ limit: "40kb", extended: true }));
 
 app.use("/api/v1/users", userRoutes);
+
+app.get("/health", (req, res) => res.json({ status: "ok" }));
+
+// 404 for unmatched API routes
+app.use((req, res) => {
+  res.status(404).json({ message: "Not found" });
+});
+
+// Centralized error handler (catches anything thrown/passed to next())
+app.use((err, req, res, next) => {
+  console.error("❌ Unhandled error:", err);
+  res.status(err.status || 500).json({ message: "Internal server error" });
+});
 
 /**
  * Starts the application server.
@@ -25,6 +43,10 @@ app.use("/api/v1/users", userRoutes);
  * Falls back to an in-memory Mock Mode if the DB URL is missing or connection fails.
  */
 const start = async () => {
+    if (!process.env.JWT_SECRET) {
+        console.error("❌ JWT_SECRET is not set in backend/.env — auth cannot start securely.");
+        process.exit(1);
+    }
     try {
         const mongoUri = process.env.MONGO_URL;
         if (!mongoUri) {
@@ -47,6 +69,7 @@ const start = async () => {
     } finally {
         server.listen(app.get("port"), () => {
             console.log(`🚀 Server started on port ${app.get("port")}`);
+            console.log(`🌐 Allowing requests from: ${clientUrl}`);
             if (global.isMockMode) console.log("⚠️ MOCK MODE ENABLED: Using in-memory login logic.");
         });
     }

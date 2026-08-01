@@ -1,24 +1,21 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import io from "socket.io-client";
-import { 
-  Badge, 
-  IconButton, 
-  TextField, 
-  Button, 
-  Tooltip, 
-  Typography, 
-  Box, 
+import {
+  Badge,
+  IconButton,
+  TextField,
+  Button,
+  Typography,
+  Box,
   Drawer,
   Tabs,
   Tab,
-  Paper,
-  Divider,
   Avatar,
   Chip,
   useTheme
 } from "@mui/material";
-import { 
-  Videocam as VideocamIcon, 
+import {
+  Videocam as VideocamIcon,
   VideocamOff as VideocamOffIcon,
   Mic as MicIcon,
   MicOff as MicOffIcon,
@@ -27,21 +24,19 @@ import {
   StopScreenShare as StopScreenShareIcon,
   Chat as ChatIcon,
   People as PeopleIcon,
-  ContentCopy as CopyIcon,
   InfoOutlined as InfoIcon,
-  SettingsOutlined as SettingsIcon,
   Send as SendIcon,
-  MoreVert as MoreIcon,
   Mood as MoodIcon,
   PersonOutline
 } from "@mui/icons-material";
 import server from "../environment";
 import "../styles/VideoMeet.css";
+import { getIceServers } from "../utils/iceServers";
+import { useNotification } from "../contexts/NotificationContext";
+import RemoteVideoTile from "../components/RemoteVideoTile";
 
 const server_url = server;
-const peerConfigConnections = {
-  iceServers: [{ urls: "stun:stun.l.google.com:10302" }],
-};
+const peerConfigConnections = { iceServers: getIceServers() };
 
 /**
  * Core Video Meeting Client Interface.
@@ -56,10 +51,11 @@ export default function VideoMeetComponent() {
   const socketIdRef = useRef();
   const localVideoref = useRef();
   const connectionsRef = useRef({});
-  const videoRef = useRef([]);
+  const localStreamRef = useRef(null); // mirrors localStream for use in cleanup/unmount closures
+
+  const { notify } = useNotification();
 
   // Meeting State
-  const [inMeeting, setInMeeting] = useState(false);
   const [username, setUsername] = useState(localStorage.getItem("userData") ? JSON.parse(localStorage.getItem("userData")).name : "");
   const [isLobby, setIsLobby] = useState(true);
 
@@ -82,30 +78,54 @@ export default function VideoMeetComponent() {
   const roomId = window.location.pathname.split("/")[1];
   const theme = useTheme();
 
-  // Initialize Media on Load
+  // Initialize Media on Load. Falls back gracefully (video+audio -> audio-only ->
+  // no media) instead of leaving the user stuck on a silently-broken lobby.
   useEffect(() => {
+    let cancelled = false;
+
     const initializeMedia = async () => {
+      let stream = null;
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ 
-          video: true, 
-          audio: true 
-        });
-        setLocalStream(stream);
-        setScreenAvailable(!!navigator.mediaDevices.getDisplayMedia);
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
       } catch (err) {
-        console.error("Error accessing media devices:", err);
+        console.warn("Camera+mic unavailable, retrying audio-only:", err.message);
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          if (!cancelled) {
+            setVideoEnabled(false);
+            notify("Camera unavailable — joining with audio only.", "warning");
+          }
+        } catch (err2) {
+          console.warn("Mic unavailable either, joining without local media:", err2.message);
+          if (!cancelled) {
+            setVideoEnabled(false);
+            setAudioEnabled(false);
+            notify("Camera and microphone are unavailable. You can still watch and chat.", "warning");
+          }
+        }
       }
+
+      if (cancelled) {
+        stream?.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      if (stream) {
+        localStreamRef.current = stream;
+        setLocalStream(stream);
+      }
+      setScreenAvailable(!!navigator.mediaDevices.getDisplayMedia);
     };
     initializeMedia();
 
     return () => {
-      if (localStream) {
-        localStream.getTracks().forEach(track => track.stop());
-      }
-      if (socketRef.current) {
-        socketRef.current.disconnect();
-      }
+      cancelled = true;
+      // Use the ref, not the `localStream` state closed over at mount time (which
+      // is always null here since this effect only runs once) — otherwise the
+      // camera/mic light never turns off on unmount.
+      localStreamRef.current?.getTracks().forEach((track) => track.stop());
+      socketRef.current?.disconnect();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ✅ Auto-attach stream to video element when it mounts/updates
@@ -121,7 +141,9 @@ export default function VideoMeetComponent() {
    * Session Offer/Answers via local/remote Descriptions, user exits ("user-left"), and interactive room messages ("chat-message").
    */
   const connectToSocketServer = useCallback(() => {
-    socketRef.current = io.connect(server_url, { secure: false });
+    // TLS is derived from the URL protocol (https:// -> wss://), so this works
+    // unchanged in local dev and behind HTTPS in production.
+    socketRef.current = io.connect(server_url);
 
     socketRef.current.on("signal", (fromId, message) => {
       const signal = JSON.parse(message);
@@ -178,18 +200,31 @@ export default function VideoMeetComponent() {
             }
           };
 
-          pc.onaddstream = (event) => {
+          // Modern replacement for the deprecated addStream/onaddstream pair —
+          // better cross-browser support (Safari in particular).
+          pc.ontrack = (event) => {
+            const stream = event.streams[0];
             setVideos(prev => {
               const existing = prev.find(v => v.socketId === socketListId);
               if (existing) {
-                return prev.map(v => v.socketId === socketListId ? { ...v, stream: event.stream } : v);
+                return prev.map(v => v.socketId === socketListId ? { ...v, stream } : v);
               }
-              return [...prev, { socketId: socketListId, stream: event.stream }];
+              return [...prev, { socketId: socketListId, stream }];
             });
           };
 
+          pc.oniceconnectionstatechange = () => {
+            const state = pc.iceConnectionState;
+            if (state === "failed") {
+              pc.restartIce?.();
+              notify("Connection trouble with a participant — attempting to reconnect…", "warning");
+            } else if (state === "disconnected") {
+              console.warn(`Peer ${socketListId} disconnected, may recover automatically`);
+            }
+          };
+
           if (localStream) {
-            pc.addStream(localStream);
+            localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
           }
 
           if (id === socketIdRef.current) {
@@ -202,16 +237,15 @@ export default function VideoMeetComponent() {
         });
       });
     });
-  }, [localStream]);
+  }, [localStream, notify]);
 
   /**
    * Prepares the user moving from the Lobby screen into the actual Meeting connection topology.
    * Prevents missing username validation before instantiating active socket channels.
    */
   const handleJoin = () => {
-    if (!username.trim()) return alert("Please enter your name");
+    if (!username.trim()) return notify("Please enter your name", "warning");
     setIsLobby(false);
-    setInMeeting(true);
     connectToSocketServer();
   };
 
@@ -219,20 +253,20 @@ export default function VideoMeetComponent() {
    * Toggles the local participant's stream video track output on/off.
    */
   const toggleVideo = () => {
-    if (localStream) {
-      localStream.getVideoTracks().forEach(track => (track.enabled = !videoEnabled));
-      setVideoEnabled(!videoEnabled);
-    }
+    const track = localStream?.getVideoTracks()[0];
+    if (!track) return notify("No camera available on this device.", "warning");
+    track.enabled = !videoEnabled;
+    setVideoEnabled(!videoEnabled);
   };
 
   /**
    * Toggles the local participant's stream audio track output on/off.
    */
   const toggleAudio = () => {
-    if (localStream) {
-      localStream.getAudioTracks().forEach(track => (track.enabled = !audioEnabled));
-      setAudioEnabled(!audioEnabled);
-    }
+    const track = localStream?.getAudioTracks()[0];
+    if (!track) return notify("No microphone available on this device.", "warning");
+    track.enabled = !audioEnabled;
+    setAudioEnabled(!audioEnabled);
   };
 
   /**
@@ -271,7 +305,9 @@ export default function VideoMeetComponent() {
   const stopScreenShare = () => {
     setScreenSharing(false);
     if (localVideoref.current) localVideoref.current.srcObject = localStream;
-    const videoTrack = localStream.getVideoTracks()[0];
+    // localStream can be null if the user joined without a camera (audio-only/no-media
+    // fallback) — replaceTrack(null) just stops sending video, which is correct here.
+    const videoTrack = localStream?.getVideoTracks()[0] ?? null;
     for (let id in connectionsRef.current) {
       const senders = connectionsRef.current[id].getSenders();
       const sender = senders.find(s => s.track.kind === "video");
@@ -290,18 +326,22 @@ export default function VideoMeetComponent() {
   };
 
   /**
-   * Safely exits and disconnects the user from the ongoing video session.
+   * Safely exits and disconnects the user from the ongoing video session —
+   * releases the camera/mic and closes the socket before navigating away.
    */
   const handleEndCall = () => {
+    localStreamRef.current?.getTracks().forEach((track) => track.stop());
+    Object.values(connectionsRef.current).forEach((pc) => pc.close());
+    socketRef.current?.disconnect();
     window.location.href = "/";
   };
 
   /**
-   * Copies the specific Meeting Room join-code link URL to the System's clipboard.
+   * Copies the full meeting invite link (not just the room code) to the clipboard.
    */
   const copyRoomId = () => {
-    navigator.clipboard.writeText(roomId);
-    alert("Room ID copied to clipboard!");
+    navigator.clipboard.writeText(window.location.href);
+    notify("Invite link copied to clipboard!", "success");
   };
 
   if (isLobby) {
@@ -389,16 +429,7 @@ export default function VideoMeetComponent() {
 
           {/* Remote Participants */}
           {videos.map((v) => (
-            <Box key={v.socketId} className="video-wrapper" sx={{ bgcolor: 'background.paper', borderColor: 'divider' }}>
-              <video
-                autoPlay
-                playsInline
-                ref={(el) => {
-                  if (el && v.stream) el.srcObject = v.stream;
-                }}
-              ></video>
-              <div className="participant-name">Participant</div>
-            </Box>
+            <RemoteVideoTile key={v.socketId} stream={v.stream} label="Participant" />
           ))}
         </div>
 

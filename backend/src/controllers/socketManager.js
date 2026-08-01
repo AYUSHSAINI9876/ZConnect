@@ -4,6 +4,9 @@ let connections = {};
 let messages = {};
 let timeOnline = {};
 
+const MAX_MESSAGE_LENGTH = 2000;
+const MAX_STORED_MESSAGES_PER_ROOM = 200;
+
 export const connectToSocket = (server) => {
   /**
    * Initializes and configures the Socket.IO server.
@@ -21,9 +24,8 @@ export const connectToSocket = (server) => {
    */
   const io = new Server(server, {
     cors: {
-      origin: "*",
+      origin: process.env.CLIENT_URL || "http://localhost:3000",
       methods: ["GET", "POST"],
-      allowedHeaders: ["*"],
       credentials: true,
     },
   });
@@ -65,6 +67,10 @@ export const connectToSocket = (server) => {
       io.to(toId).emit("signal", socket.id, message);
     });
     socket.on("chat-message", (data, sender) => {
+      if (typeof data !== "string" || !data.trim() || typeof sender !== "string") return;
+      const trimmedData = data.slice(0, MAX_MESSAGE_LENGTH);
+      const trimmedSender = sender.slice(0, 100);
+
       const [matchingRoom, found] = Object.entries(connections).reduce(
         ([room, isFound], [roomKey, roomValue]) => {
           if (!isFound && roomValue.includes(socket.id)) {
@@ -81,14 +87,17 @@ export const connectToSocket = (server) => {
         }
 
         messages[matchingRoom].push({
-          sender: sender,
-          data: data,
+          sender: trimmedSender,
+          data: trimmedData,
           "socket-id-sender": socket.id,
         });
-        console.log("message", matchingRoom, ":", sender, data);
+        // Bound memory growth for long-running rooms — keep only the most recent messages.
+        if (messages[matchingRoom].length > MAX_STORED_MESSAGES_PER_ROOM) {
+          messages[matchingRoom] = messages[matchingRoom].slice(-MAX_STORED_MESSAGES_PER_ROOM);
+        }
 
         connections[matchingRoom].forEach((elem) => {
-          io.to(elem).emit("chat-message", data, sender, socket.id);
+          io.to(elem).emit("chat-message", trimmedData, trimmedSender, socket.id);
         });
       }
     });

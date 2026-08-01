@@ -1,0 +1,27 @@
+# Render Blueprint for the ZConnect backend (Express + Socket.IO).
+# Why not Vercel: Vercel's Node runtime is stateless serverless functions with
+# no support for the long-lived WebSocket connections / in-memory room state
+# Socket.IO needs for call signaling and chat. Render (or Railway/Fly/a VPS)
+# runs it as a normal persistent process instead, which Socket.IO requires.
+#
+# Usage: render.com -> New -> Blueprint -> point at this repo. Render reads
+# this file automatically. After the service exists, set MONGO_URL and
+# CLIENT_URL for real (this file only sets safe defaults/placeholders).
+services:
+  - type: web
+    name: zconnect-backend
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: CLIENT_URL
+        value: https://your-app.vercel.app # set to your real Vercel URL after deploying the frontend
+      - key: MONGO_URL
+        sync: false # set manually in the Render dashboard — don't put real secrets in this file

@@ -1,20 +1,19 @@
 import React, { useContext, useEffect, useState } from "react";
 import { AuthContext } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
-import { 
-  Box, 
-  Typography, 
-  IconButton, 
-  Container, 
-  Grid, 
+import {
+  Box,
+  Typography,
+  IconButton,
+  Container,
+  Grid,
   Paper,
-  Divider,
-  Button
+  Button,
+  Skeleton
 } from "@mui/material";
-import { 
-  Home as HomeIcon, 
-  CalendarToday, 
-  AccessTime, 
+import {
+  CalendarToday,
+  AccessTime,
   MeetingRoom,
   ArrowBack
 } from "@mui/icons-material";
@@ -28,6 +27,7 @@ import {
 export default function History() {
   const { getHistoryOfUser } = useContext(AuthContext);
   const [meetings, setMeetings] = useState([]);
+  const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -37,10 +37,13 @@ export default function History() {
         setMeetings(history);
       } catch (err) {
         console.error("Failed to fetch history:", err);
+      } finally {
+        setLoading(false);
       }
     };
     fetchHistory();
-  }, [getHistoryOfUser]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /**
    * Local utility to pretty-print given ISO date strings.
@@ -76,13 +79,21 @@ export default function History() {
       <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', color: 'text.primary', py: 6 }}>
         <Container maxWidth="md">
           <Box sx={{ display: 'flex', alignItems: 'center', mb: 4, gap: 2 }}>
-            <IconButton onClick={() => navigate("/home")} color="primary" sx={{ border: '1px solid #30363d' }}>
+            <IconButton onClick={() => navigate("/home")} color="primary" sx={{ border: '1px solid', borderColor: 'divider' }}>
               <ArrowBack />
             </IconButton>
             <Typography variant="h4" fontWeight="800">Meeting History</Typography>
           </Box>
 
-          {meetings.length !== 0 ? (
+          {loading ? (
+            <Grid container spacing={3}>
+              {[0, 1, 2].map((i) => (
+                <Grid item xs={12} key={i}>
+                  <Skeleton variant="rounded" height={104} sx={{ borderRadius: '16px' }} />
+                </Grid>
+              ))}
+            </Grid>
+          ) : meetings.length !== 0 ? (
             <Grid container spacing={3}>
               {meetings.map((e, i) => (
                 <Grid item xs={12} key={i}>
@@ -91,10 +102,11 @@ export default function History() {
                     sx={{ 
                       p: 3, 
                       borderRadius: '16px', 
-                      bgcolor: 'background.paper', 
-                      border: '1px solid #30363d',
+                      bgcolor: 'background.paper',
+                      border: '1px solid',
+                      borderColor: 'divider',
                       transition: 'all 0.3s',
-                      '&:hover': { borderColor: 'primary.main', bgcolor: '#1c2128' }
+                      '&:hover': { borderColor: 'primary.main' }
                     }}
                   >
                     <Grid container alignItems="center" spacing={2}>

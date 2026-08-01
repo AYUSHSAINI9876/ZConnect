@@ -12,7 +12,7 @@ import {
   Divider,
   useTheme
 } from "@mui/material";
-import { Close, AccountCircle, Badge, AlternateEmail } from "@mui/icons-material";
+import { Close, AccountCircle, Badge } from "@mui/icons-material";
 import "../styles/landing.css";
 
 const modalStyle = (theme) => ({

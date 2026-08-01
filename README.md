@@ -42,7 +42,7 @@ ZConnect is a premium, full-stack video conferencing application designed for se
 
 ## 🛠️ Tech Stack
 
--   **Frontend:** React.js, Material-UI (MUI), Socket.io-client, WebRTC (Simple-Peer)
+-   **Frontend:** React.js, Material-UI (MUI), Socket.io-client, native WebRTC (`RTCPeerConnection`)
 -   **Backend:** Node.js, Express.js, Socket.io
 -   **Database:** MongoDB (via Mongoose)
 -   **Authentication:** JWT (JSON Web Tokens), Bcrypt.js
@@ -77,19 +77,33 @@ npm install
 ### 3️⃣ Environment Configuration
 
 #### 🌐 Backend (`/backend/.env`)
-Create a `.env` file in the `backend` folder:
+Copy `backend/.env.example` to `backend/.env` and fill it in:
 ```env
 PORT=8000
 MONGO_URL=your_mongodb_connection_string
 # Example: mongodb+srv://user:pass@cluster.mongodb.net/zconnect
+
+# Sign/verify JWTs. Generate your own:
+#   node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+JWT_SECRET=replace_with_a_long_random_secret
+JWT_EXPIRES_IN=7d
+
+# Must match the origin the frontend is served from (CORS + Socket.IO)
+CLIENT_URL=http://localhost:3000
 ```
 > [!TIP]
-> If your database connection fails, the server will automatically start in **Mock Mode** (In-Memory Auth) so you can still test the UI.
+> If `MONGO_URL` is missing or the connection fails, the server automatically starts in **Mock Mode** (in-memory auth, no persistence) so you can still test the UI. `JWT_SECRET` is required either way — the server refuses to start without it.
 
 #### 💻 Frontend (`/frontend/.env`)
-Create a `.env` file in the `frontend` folder:
+Copy `frontend/.env.example` to `frontend/.env`:
 ```env
 REACT_APP_BASE_URL=http://localhost:8000
+
+# Optional — overrides the built-in free OpenRelay TURN fallback used for
+# WebRTC NAT traversal. See frontend/.env.example for details.
+# REACT_APP_TURN_URLS=turn:your-turn-host:3478
+# REACT_APP_TURN_USERNAME=your_turn_username
+# REACT_APP_TURN_CREDENTIAL=your_turn_credential
 ```
 
 ### 4️⃣ Running the App
@@ -110,10 +124,25 @@ The app will be live at `http://localhost:3000`.
 
 ---
 
+## 🧪 Testing
+
+See [TESTING.md](./TESTING.md) for the full step-by-step manual verification script (auth flows, protected routes, rate limiting, mock-mode fallback, a real two-tab video call, and the automated smoke tests).
+
+Quick automated check:
+```bash
+cd frontend
+npm test -- --watchAll=false
+```
+
+---
+
 ## 🛡️ Security Features
--   **Password Hashing:** Uses `Bcrypt.js` for secure storage.
--   **JWT Authorization:** Secure API endpoints protecting user data.
--   **CORS Configuration:** Restricts unauthorized cross-origin requests.
+-   **Real JWT Authentication:** Signed, expiring (`JWT_EXPIRES_IN`) tokens verified server-side via `Authorization: Bearer` headers — not a bare random string.
+-   **Password Hashing:** `bcrypt` for all stored passwords, including Mock Mode.
+-   **Rate Limiting:** `/login` and `/register` are throttled per-IP to slow brute-force attempts.
+-   **Locked-down CORS:** Both the REST API and Socket.IO only accept requests from `CLIENT_URL`, not `*`.
+-   **Security Headers:** `helmet` is applied to every response.
+-   **Response Compression:** `compression` (gzip) reduces API payload latency.
 
 ---
 

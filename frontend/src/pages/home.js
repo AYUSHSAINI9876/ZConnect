@@ -18,7 +18,8 @@ import {
   ListItem,
   ListItemIcon,
   ListItemText,
-  Switch
+  Switch,
+  Chip
 } from "@mui/material";
 import { 
   Restore as RestoreIcon, 
@@ -34,6 +35,8 @@ import {
 } from "@mui/icons-material";
 import { AuthContext } from "../contexts/AuthContext";
 import { ThemeContext } from "../contexts/ThemeContext";
+import { useNotification } from "../contexts/NotificationContext";
+import { generateMeetingCode } from "../utils/meetingCode";
 
 /**
  * The core Home/Dashboard page for logged-in users.
@@ -46,36 +49,40 @@ function HomeComponent() {
   const navigate = useNavigate();
   const [meetingCode, setMeetingCode] = useState("");
   const { addToUserHistory, handleLogout, userData } = useContext(AuthContext); // ✅ Use handleLogout and userData from context
-  
+  const { notify } = useNotification();
+
   const [openLearnMore, setOpenLearnMore] = useState(false);
   const [openSettings, setOpenSettings] = useState(false);
   const [openProfile, setOpenProfile] = useState(false); // ✅ Added Profile state
-  
+
   // ✅ Functional Settings State
   const { themeMode, setThemeMode } = useContext(ThemeContext);
   const [notifications, setNotifications] = useState(true);
-  const [securityEnabled, setSecurityEnabled] = useState(true);
 
   const name = userData?.name || "User";
   const initials = name.charAt(0).toUpperCase();
 
   /**
-   * Validates target meeting code, attaches it to the user's history using AuthContext hook, 
+   * Validates target meeting code, attaches it to the user's history using AuthContext hook,
    * and subsequently routes the active browser session into that Meeting Video Lobby.
+   * History-save failures are non-fatal — the user should still be able to join the call.
    */
   const handleJoinVideoCall = async () => {
     if (!meetingCode) return;
-    await addToUserHistory(meetingCode);
+    try {
+      await addToUserHistory(meetingCode);
+    } catch (err) {
+      notify("Couldn't save this to your history, joining anyway…", "warning");
+    }
     navigate(`/${meetingCode}`);
   };
 
   /**
-   * Generates a completely randomized alphanumeric meeting code, and acts as the entry 
-   * router pushing the person directly into a newly initiated meeting session.
+   * Generates a cryptographically random, Meet-style meeting code (e.g. abc-defgh-ijk)
+   * and routes the person directly into a newly initiated meeting session.
    */
   const handleNewMeeting = () => {
-    const randomCode = Math.random().toString(36).substring(7);
-    navigate(`/${randomCode}`);
+    navigate(`/${generateMeetingCode()}`);
   };
 
   const modalStyle = {
@@ -125,11 +132,8 @@ function HomeComponent() {
               </IconButton>
             </Tooltip>
             <Tooltip title="View Profile">
-              <Avatar 
-                onClick={() => {
-                    console.log("Opening profile...");
-                    setOpenProfile(true);
-                }}
+              <Avatar
+                onClick={() => setOpenProfile(true)}
                 sx={{ 
                   bgcolor: 'primary.main', 
                   fontWeight: 'bold', 
@@ -307,15 +311,11 @@ function HomeComponent() {
               </ListItem>
               <ListItem>
                 <ListItemIcon><Security /></ListItemIcon>
-                <ListItemText 
-                    primary="Security" 
-                    secondary={securityEnabled ? "End-to-End Encryption ON" : "End-to-End Encryption OFF"} 
+                <ListItemText
+                    primary="Media encryption"
+                    secondary="Video & audio are always encrypted in transit (DTLS-SRTP)"
                 />
-                <Switch 
-                    checked={securityEnabled} 
-                    onChange={(e) => setSecurityEnabled(e.target.checked)} 
-                    color="primary"
-                />
+                <Chip label="Always on" size="small" color="success" variant="outlined" />
               </ListItem>
             </List>
             <Button variant="contained" fullWidth onClick={() => setOpenSettings(false)}>Save Changes</Button>
