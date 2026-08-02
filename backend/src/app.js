@@ -24,7 +24,16 @@ app.use(express.urlencoded({ limit: "40kb", extended: true }));
 
 app.use("/api/v1/users", userRoutes);
 
-app.get("/health", (req, res) => res.json({ status: "ok" }));
+// Reports which commit is actually running, so you can confirm a push went live
+// without guessing. RENDER_GIT_COMMIT is injected automatically by Render.
+app.get("/health", (req, res) =>
+  res.json({
+    status: "ok",
+    commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) || "local",
+    mockMode: !!global.isMockMode,
+    uptimeSeconds: Math.round(process.uptime()),
+  })
+);
 
 // 404 for unmatched API routes
 app.use((req, res) => {
