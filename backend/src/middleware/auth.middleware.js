@@ -14,6 +14,12 @@ const authMiddleware = (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    // Pending-login tokens are signed with the same secret but grant no access.
+    // Without this check, someone who passed the password step but never
+    // entered their emailed code could use that token as a full session.
+    if (decoded.purpose === "otp") {
+      return res.status(401).json({ message: "Login is not complete — verify your code first" });
+    }
     req.user = decoded;
     next();
   } catch (err) {

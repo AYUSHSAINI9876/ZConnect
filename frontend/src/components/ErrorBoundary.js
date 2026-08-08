@@ -1,5 +1,6 @@
 import React from "react";
 import { Box, Typography, Button } from "@mui/material";
+import BrandLogo from "./BrandLogo";
 
 /**
  * Catches render errors in the subtree beneath it so a single broken component
@@ -36,6 +37,7 @@ class ErrorBoundary extends React.Component {
             p: 4,
           }}
         >
+          <BrandLogo size={40} sx={{ mb: 1 }} />
           <Typography variant="h5" fontWeight="800">Something went wrong</Typography>
           <Typography color="text.secondary">
             An unexpected error occurred. Reloading usually fixes this.

@@ -17,6 +17,7 @@ import {
   MeetingRoom,
   ArrowBack
 } from "@mui/icons-material";
+import BrandLogo from "../components/BrandLogo";
 /**
  * Component for displaying the User's Video Meeting History.
  * Retrieves historical session data on component mount and presents it in a responsive card grid format.
@@ -82,6 +83,7 @@ export default function History() {
             <IconButton onClick={() => navigate("/home")} color="primary" sx={{ border: '1px solid', borderColor: 'divider' }}>
               <ArrowBack />
             </IconButton>
+            <BrandLogo size={30} showText={false} />
             <Typography variant="h4" fontWeight="800">Meeting History</Typography>
           </Box>
 

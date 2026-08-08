@@ -37,6 +37,7 @@ import { AuthContext } from "../contexts/AuthContext";
 import { ThemeContext } from "../contexts/ThemeContext";
 import { useNotification } from "../contexts/NotificationContext";
 import { generateMeetingCode } from "../utils/meetingCode";
+import BrandLogo from "../components/BrandLogo";
 
 /**
  * The core Home/Dashboard page for logged-in users.
@@ -116,9 +117,7 @@ function HomeComponent() {
           top: 0,
           zIndex: 10
         }}>
-          <Typography variant="h5" fontWeight="800" color="primary" sx={{ cursor: 'pointer' }} onClick={() => navigate("/")}>
-            ZConnect
-          </Typography>
+          <BrandLogo size={32} onClick={() => navigate("/")} />
           
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Tooltip title="Meeting History">

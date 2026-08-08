@@ -53,11 +53,16 @@ export const AuthProvider = ({ children }) => {
   );
 
   // Respond to any 401 from the API by forcing a clean logout (expired/invalid token).
+  // Login and OTP endpoints are excluded: a wrong password or wrong code also
+  // returns 401, but that's ordinary form feedback, not an expired session.
   useEffect(() => {
+    const authFlowPaths = ["/login", "/verify-otp", "/resend-otp"];
     const interceptorId = client.interceptors.response.use(
       (response) => response,
       (error) => {
-        if (error.response?.status === httpStatus.UNAUTHORIZED) {
+        const url = error.config?.url || "";
+        const isAuthFlow = authFlowPaths.some((p) => url.endsWith(p));
+        if (error.response?.status === httpStatus.UNAUTHORIZED && !isAuthFlow) {
           clearSession();
         }
         return Promise.reject(error);
@@ -85,9 +90,9 @@ export const AuthProvider = ({ children }) => {
    * @param {string} password - User's chosen password.
    * @returns {string} Success message if registration is complete.
    */
-  const handleRegister = async (name, username, password) => {
+  const handleRegister = async (name, username, password, email) => {
     try {
-      let request = await client.post("/register", { name, username, password });
+      let request = await client.post("/register", { name, username, password, email });
       if (request.status === httpStatus.CREATED) {
         return request.data.message;
       }
@@ -97,27 +102,65 @@ export const AuthProvider = ({ children }) => {
   };
 
   /**
-   * Authenticates the user with the backend API.
-   * Upon successful authentication, it stores the response JWT token into localStorage.
-   * Updates application state and routes to the home page.
+   * Persists a completed login and routes into the app.
+   */
+  const completeLogin = useCallback(
+    (token, name) => {
+      localStorage.setItem("token", token);
+      const data = { name };
+      localStorage.setItem("userData", JSON.stringify(data));
+      setUserData(data);
+      router("/home");
+    },
+    [router]
+  );
+
+  /**
+   * Step 1 of login: verifies the password.
+   *
+   * Accounts with an email on file get a one-time code emailed and this returns
+   * `{ otpRequired: true, ... }` so the UI can show the code screen. Accounts
+   * without an email are logged straight in.
    *
    * @param {string} username - The user's account username.
    * @param {string} password - The user's account password.
+   * @returns {Promise<{otpRequired: boolean, otpToken?: string, maskedEmail?: string}>}
    */
   const handleLogin = async (username, password) => {
-    try {
-      let request = await client.post("/login", { username, password });
+    const request = await client.post("/login", { username, password });
 
-      if (request.status === httpStatus.OK) {
-        localStorage.setItem("token", request.data.token);
-        const data = { name: request.data.name };
-        localStorage.setItem("userData", JSON.stringify(data));
-        setUserData(data);
-        router("/home");
-      }
-    } catch (err) {
-      throw err;
+    if (request.data.otpRequired) {
+      return {
+        otpRequired: true,
+        otpToken: request.data.otpToken,
+        maskedEmail: request.data.maskedEmail,
+      };
     }
+
+    completeLogin(request.data.token, request.data.name);
+    return { otpRequired: false };
+  };
+
+  /**
+   * Step 2 of login: exchanges the emailed code for a real session token.
+   *
+   * @param {string} otpToken - Pending-login token from handleLogin.
+   * @param {string} code - The 6-digit code the user received.
+   */
+  const verifyOtp = async (otpToken, code) => {
+    const request = await client.post("/verify-otp", { otpToken, code });
+    completeLogin(request.data.token, request.data.name);
+  };
+
+  /**
+   * Requests a fresh code for an in-progress login.
+   *
+   * @param {string} otpToken - Pending-login token from handleLogin.
+   * @returns {Promise<{otpToken: string, maskedEmail: string, message: string}>}
+   */
+  const resendOtp = async (otpToken) => {
+    const request = await client.post("/resend-otp", { otpToken });
+    return request.data;
   };
 
   /**
@@ -163,6 +206,8 @@ export const AuthProvider = ({ children }) => {
     getHistoryOfUser,
     handleRegister,
     handleLogin,
+    verifyOtp,
+    resendOtp,
     handleLogout: handleLogoutClick,
   };
   return <AuthContext.Provider value={data}> {children} </AuthContext.Provider>;

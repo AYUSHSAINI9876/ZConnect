@@ -34,6 +34,7 @@ import "../styles/VideoMeet.css";
 import { getIceServers } from "../utils/iceServers";
 import { useNotification } from "../contexts/NotificationContext";
 import RemoteVideoTile from "../components/RemoteVideoTile";
+import BrandLogo from "../components/BrandLogo";
 
 const server_url = server;
 const peerConfigConnections = { iceServers: getIceServers() };
@@ -367,6 +368,7 @@ export default function VideoMeetComponent() {
             )}
           </div>
           <div className="lobby-details">
+            <BrandLogo size={30} sx={{ mb: 2 }} />
             <Typography variant="h4" fontWeight="800" color="text.primary">Ready to join?</Typography>
             <Typography variant="body1" sx={{ color: 'text.secondary', mb: 2 }}>Meeting Room: <b style={{ color: theme.palette.text.primary }}>{roomId}</b></Typography>
             <TextField

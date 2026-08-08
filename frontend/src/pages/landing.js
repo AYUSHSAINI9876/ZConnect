@@ -13,6 +13,7 @@ import {
   useTheme
 } from "@mui/material";
 import { Close, AccountCircle, Badge } from "@mui/icons-material";
+import BrandLogo from "../components/BrandLogo";
 import "../styles/landing.css";
 
 const modalStyle = (theme) => ({
@@ -61,9 +62,7 @@ export default function LandingPage() {
   return (
     <Box className="landing-page" sx={{ bgcolor: 'background.default', color: 'text.primary' }}>
       <Box component="nav" className="landing-nav glass-morphism" sx={{ background: theme.palette.mode === 'dark' ? 'rgba(13, 17, 23, 0.7)' : 'rgba(255, 255, 255, 0.7)' }}>
-        <div className="logo-text" onClick={() => navigate("/")}>
-          ZConnect
-        </div>
+        <BrandLogo size={32} onClick={() => navigate("/")} />
         <div className="nav-links">
           <div className="nav-link" onClick={() => scrollToSection("features")}>Features</div>
           <div className="nav-link" onClick={() => scrollToSection("about")}>About</div>
